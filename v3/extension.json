@@ -3,7 +3,7 @@
   "id": "com.tezbar.native.color-picker",
   "slug": "color-picker",
   "name": "Color Picker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Pick and organize colors, everywhere on your Mac",
   "author": "thomas",
   "icon": "resources/icon.png",
@@ -80,6 +80,7 @@
       "name": "pick-color",
       "title": "Pick Color",
       "description": "Pick a color on your desktop",
+      "subtitle": "⌘/Ctrl-click opens it in Color Wheel",
       "mode": "no-view",
       "preferences": [
         {
@@ -244,6 +245,7 @@
       "name": "color-wheel",
       "title": "Color Wheel",
       "description": "Pick a color with color wheel",
+      "subtitle": "Tip: ⌘/Ctrl-click in Pick Color opens a colour here",
       "mode": "view",
       "platforms": [
         "macOS",

@@ -194,6 +194,8 @@ $script:pickerForm.Add_MouseClick({
         blue = $pixel.B
         alpha = $pixel.A
         colorSpace = 'srgb'
+        # Ctrl held while clicking: open the colour in Color Wheel instead of copying.
+        openInWheel = ([System.Windows.Forms.Control]::ModifierKeys -band [System.Windows.Forms.Keys]::Control) -ne 0
     }
     $script:cursorTimer.Stop()
     $script:magnifier.Close()

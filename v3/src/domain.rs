@@ -1531,6 +1531,10 @@ pub async fn finish_cleanups() {
     }
 }
 async fn pick_native(ctx: &CoreContext) -> Result<Option<Color>, String> {
+    Ok(sample_native(ctx).await?.map(|(color, _)| color))
+}
+/// The sampled colour, and whether ⌘ (Ctrl on Windows) was held: "open it in Color Wheel".
+async fn sample_native(ctx: &CoreContext) -> Result<Option<(Color, bool)>, String> {
     if !cfg!(any(target_os = "macos", target_os = "windows")) {
         return Err("Desktop sampling is available on macOS and Windows".into());
     }
@@ -1593,8 +1597,18 @@ async fn pick_native(ctx: &CoreContext) -> Result<Option<Color>, String> {
     if value.is_null() {
         Ok(None)
     } else {
-        Color::from_value(&value).map(Some)
+        Color::from_value(&value).map(|c| Some((c, value["openInWheel"] == true)))
     }
+}
+/// Opens `c` in this package's Color Wheel command. False on a Tezbar without
+/// `host.window.launchCommand`, so the caller falls back to copying.
+async fn open_in_wheel(ctx: &CoreContext, c: Color) -> bool {
+    ctx.host(
+        "host.window.launchCommand",
+        json!({"commandName":"color-wheel","launchContext":{"color":c.hex()}}),
+    )
+    .await
+    .is_ok()
 }
 
 const TRAY_ID: &str = "color-picker";
@@ -1670,8 +1684,10 @@ pub async fn tray_event(ctx: &CoreContext, params: &Value) -> CoreResult {
     let format = current["trayColorFormat"].as_str().unwrap_or("hex");
     match id {
         "pick" => {
-            if let Some(c) = pick_native(ctx).await? {
-                sdk::copy(ctx, &c.format(format)?).await?;
+            if let Some((c, wheel)) = sample_native(ctx).await? {
+                if !(wheel && open_in_wheel(ctx, c).await) {
+                    sdk::copy(ctx, &c.format(format)?).await?;
+                }
                 remember(ctx, c, None).await?;
             }
         }
@@ -1864,6 +1880,13 @@ pub async fn handle(
             }
             "color-wheel" => {
                 state["wheelRoot"] = json!(true);
+                // Opened by a ⌘-click in Pick Color: start from the picked colour.
+                if let Some(c) = payload["launchContext"]["color"]
+                    .as_str()
+                    .and_then(|s| Color::parse(s).ok())
+                {
+                    state["wheelColor"] = json!(c.hex());
+                }
                 return form_view(state, "wheel", None, &store);
             }
             "convert-color" => {
@@ -2245,9 +2268,14 @@ async fn pick_and_copy(ctx: &CoreContext, payload: &Value, store: &Value) -> Cor
     if payload["launchContext"]["callbackLaunchOptions"].is_object() {
         return Err("Cross-extension picker callbacks need the Native V2 launch-command callback hook; no color was picked or copied".into());
     }
-    let Some(c) = pick_native(ctx).await? else {
+    let Some((c, wheel)) = sample_native(ctx).await? else {
         return Ok(sdk::no_view("Color picking cancelled"));
     };
+    if wheel && open_in_wheel(ctx, c).await {
+        let store = remember(ctx, c, None).await?;
+        refresh_active_tray(ctx, &store, preferred(payload)).await?;
+        return Ok(sdk::no_view(&format!("Opened {} in Color Wheel", c.hex())));
+    }
     let text = c.format(preferred(payload))?;
     sdk::copy(ctx, &text).await?;
     let store = remember(ctx, c, None).await?;
@@ -2866,6 +2894,51 @@ mod tests {
         .await
         .unwrap_err()
         .contains("unavailable"));
+    }
+
+    #[tokio::test]
+    async fn color_wheel_opened_from_pick_color_starts_at_the_picked_colour() {
+        let temp = tempfile::tempdir().unwrap();
+        let (ctx, calls) = context(temp.path(), Value::Null);
+        let open = |context: Value| json!({"launchContext": context});
+        let mut state = json!({});
+        let view = handle(
+            &ctx,
+            "color-wheel",
+            "extension:run-command",
+            &open(json!({"color":"#3849ff"})),
+            &mut state,
+        )
+        .await
+        .unwrap();
+        let wheel = &view["root"]["props"]["nativeColorWheel"];
+        assert_eq!(wheel["preview"], "#3849FF");
+        assert!(
+            view["root"]["props"]["backActionId"].is_null(),
+            "Back leaves the command"
+        );
+        assert!(calls.lock().unwrap().is_empty(), "never samples the screen");
+        // A missing or unreadable colour falls back to the usual start.
+        for context in [
+            json!({}),
+            json!({"color":"not a colour"}),
+            json!({"color":7}),
+        ] {
+            let mut state = json!({});
+            let view = handle(
+                &ctx,
+                "color-wheel",
+                "extension:run-command",
+                &open(context),
+                &mut state,
+            )
+            .await
+            .unwrap();
+            assert_eq!(
+                view["root"]["props"]["nativeColorWheel"]["preview"],
+                "#FF0000"
+            );
+        }
     }
 
     #[tokio::test]

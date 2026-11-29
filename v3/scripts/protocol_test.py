@@ -102,7 +102,7 @@ class Host:
         return self.invoke('session.open',{'sessionId':session,'commandName':command,'preferences':preferences or {},'argumentValues':arguments or {}})['result']
     def action(self,session,action,form=None):
         return self.invoke('session.call',{'sessionId':session,'operation':'extension:invoke-action','payload':{'actionId':action,'formValues':form or {}}})['result']
-    def store(self):return json.loads((self.data/self.slug/'storage.json').read_text())
+    def store(self):return json.loads((self.data/self.slug/'storage.json').read_text(encoding='utf-8'))
     def write_store(self,value):
         path=self.data/self.slug/'storage.json';temp=path.with_suffix('.fixture');temp.write_text(json.dumps(value));temp.replace(path)
     def until(self,predicate,timeout=6):
@@ -485,7 +485,7 @@ def timers_suite(binary,package,work):
         # Restart with a deterministic pending retry timestamp, avoiding a 30s sleep.
         h.finish(eof=True)
     finally:h.cleanup()
-    data=work/'notification-data';path=data/'timers'/'storage.json';store=json.loads(path.read_text());store['timers'][0]['lastNotificationAttempt']=0;path.write_text(json.dumps(store))
+    data=work/'notification-data';path=data/'timers'/'storage.json';store=json.loads(path.read_text(encoding='utf-8'));store['timers'][0]['lastNotificationAttempt']=0;path.write_text(json.dumps(store))
     h=Host(binary,package,data,'timers')
     try:
         h.invoke('background.activate',{'key':'timers'})
@@ -499,7 +499,7 @@ def timers_suite(binary,package,work):
         assert h.store()['pendingNotificationRemovals'][0]['id']=='due'
         h.finish(eof=True)
     finally:h.cleanup()
-    store=json.loads(path.read_text());store['pendingNotificationRemovals'][0]['lastAttempt']=0;path.write_text(json.dumps(store))
+    store=json.loads(path.read_text(encoding='utf-8'));store['pendingNotificationRemovals'][0]['lastAttempt']=0;path.write_text(json.dumps(store))
     h=Host(binary,package,data,'timers')
     try:
         h.invoke('background.activate',{'key':'timers'})
@@ -512,7 +512,7 @@ def timers_suite(binary,package,work):
 
 def run(binary,package,slug):
     info=json.loads(subprocess.check_output([str(pathlib.Path(binary).resolve()),'--protocol-info'],timeout=5))
-    manifest=json.loads((pathlib.Path(package)/'extension.json').read_text())
+    manifest=json.loads((pathlib.Path(package)/'extension.json').read_text(encoding='utf-8'))
     assert info['id']==manifest['id'] and info['version']==manifest['version']
     assert set(info['commands'])=={c['name'] for c in manifest['commands']}
     with temporary_work(prefix=slug+'-stdio-') as work:
