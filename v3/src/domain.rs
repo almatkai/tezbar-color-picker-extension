@@ -2897,6 +2897,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cmd_click_reaches_the_host_and_falls_back_only_when_it_refuses() {
+        // 1.0.2 shipped with an SDK whose client allowlist rejected the call before it
+        // reached Tezbar, so every ⌘-click fell back to copying.
+        let temp = tempfile::tempdir().unwrap();
+        let (ctx, _) = context(temp.path(), Value::Null);
+        let c = Color::parse("#3849FF").unwrap();
+        ctx.test.reply(Ok(json!({"status":"accepted"})));
+        assert!(ctx.test.run(open_in_wheel(&ctx, c)).await);
+        let call = ctx.test.calls().last().unwrap().clone();
+        assert_eq!(call["method"], "host.window.launchCommand");
+        assert_eq!(
+            call["params"],
+            json!({"commandName":"color-wheel","launchContext":{"color":"#3849FF"}})
+        );
+        // An older Tezbar without the call: copy instead.
+        ctx.test.reply(Err(
+            "Unknown typed host capability: host.window.launchCommand".into(),
+        ));
+        assert!(!ctx.test.run(open_in_wheel(&ctx, c)).await);
+    }
+
+    #[tokio::test]
     async fn color_wheel_opened_from_pick_color_starts_at_the_picked_colour() {
         let temp = tempfile::tempdir().unwrap();
         let (ctx, calls) = context(temp.path(), Value::Null);

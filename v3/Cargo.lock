@@ -543,7 +543,7 @@ dependencies = [
 
 [[package]]
 name = "tezbar-color-picker"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "chrono",
  "image",
@@ -558,9 +558,10 @@ dependencies = [
 
 [[package]]
 name = "tezbar-extension-sdk"
-version = "0.1.0"
-source = "git+https://github.com/almatkai/tezbar-extension-sdk-rust.git?rev=9f91afcc071c3f301414dc62b33cfeac7d89a0cf#9f91afcc071c3f301414dc62b33cfeac7d89a0cf"
+version = "0.1.1"
+source = "git+https://github.com/almatkai/tezbar-extension-sdk-rust.git?rev=413d0cc6923023d14188315ba405b40b49f68fd1#413d0cc6923023d14188315ba405b40b49f68fd1"
 dependencies = [
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",
@@ -615,9 +616,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uuid"
-version = "1.29.0"
+version = "1.23.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a0e2d11620c50695fe12bbbfde96b3477fe606e7284c22d505c12ce51214514"
+checksum = "144d6b123cef80b301b8f72a9e2ca4370ddec21950d0a103dd22c437006d2db7"
 dependencies = [
  "getrandom",
  "js-sys",
