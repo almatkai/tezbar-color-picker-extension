@@ -19,12 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
 
+                // ⌘ held while clicking: open the colour in Color Wheel instead of copying.
                 let payload: [String: Any] = [
                     "red": color.redComponent,
                     "green": color.greenComponent,
                     "blue": color.blueComponent,
                     "alpha": color.alphaComponent,
                     "colorSpace": "srgb",
+                    "openInWheel": NSEvent.modifierFlags.contains(.command),
                 ]
 
                 if let data = try? JSONSerialization.data(withJSONObject: payload) {
